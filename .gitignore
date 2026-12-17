@@ -27,3 +27,6 @@ dist-ssr
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Partner apartment QR codes (regenerate with npm run partner-qr)
+partner-qr/

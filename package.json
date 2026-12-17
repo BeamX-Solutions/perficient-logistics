@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "netlify": "netlify dev"
+    "netlify": "netlify dev",
+    "partner-qr": "node scripts/partner-qr.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.81.1",
@@ -32,6 +33,7 @@
     "globals": "^15.9.0",
     "netlify-cli": "^27.20.1",
     "postcss": "^8.4.35",
+    "qrcode": "^1.5.4",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.3.0",
