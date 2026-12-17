@@ -33,6 +33,7 @@ import {
   type OfferLocationError,
 } from '../data/offers';
 import { newPaymentReference, savePaymentSummary } from '../lib/payments';
+import { partnerSummary, type Partner } from '../data/partners';
 
 const WHATSAPP_NUMBER = '2348052702261';
 
@@ -50,6 +51,8 @@ interface BookingFormProps {
   /** December offer chosen from the offer cards ('' for regular rates). */
   offerId?: string;
   onOfferChange?: (offerId: string) => void;
+  /** Partner apartment the guest came from by QR code, if any. */
+  partner?: Partner | null;
 }
 
 interface WizardFormData {
@@ -89,10 +92,21 @@ const INITIAL_FORM_DATA: WizardFormData = {
   offer: '',
 };
 
-/** Special request as stored and emailed: the offer leads so staff see it first. */
-function requestWithOffer(formData: WizardFormData): string {
+/** Special request as stored and emailed: the offer and partner apartment lead so staff see them first. */
+function requestWithOffer(formData: WizardFormData, partner?: Partner | null): string {
   const offer = offerById(formData.offer);
-  return [offer && offerSummary(offer), formData.specialRequest].filter(Boolean).join('\n');
+  return [partner && partnerSummary(partner), offer && offerSummary(offer), formData.specialRequest]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** A partner apartment's address as the starting pickup, when we have it. */
+function partnerPickup(partner?: Partner | null): { pickupLocation: string; coords: LatLon | null } {
+  if (!partner?.address) return { pickupLocation: '', coords: null };
+  // The state lets the December offers' same-state check work for apartment pickups too.
+  const state = partner.city === 'Abuja' ? 'Abuja (FCT)' : partner.city;
+  const coords = partner.lat != null && partner.lon != null ? { lat: partner.lat, lon: partner.lon, state } : null;
+  return { pickupLocation: partner.address, coords };
 }
 
 function OfferBanner({ offer, onRemove }: { offer: Offer; onRemove?: () => void }) {
@@ -148,7 +162,7 @@ function getVehiclePrice(categoryId: string, vehicleLabel: string): string | nul
 
 const GOOGLE_MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined;
 
-interface LatLon {
+export interface LatLon {
   lat: number;
   lon: number;
   /** State from Google's address details, e.g. "Lagos" or "Federal Capital Territory". */
@@ -242,7 +256,8 @@ declare global {
   }
 }
 
-function LocationSearchInput({
+/** Address box with Google suggestions. Also used by the partner QR page. */
+export function LocationSearchInput({
   value,
   onChange,
   onCoordinatesChange,
@@ -406,7 +421,9 @@ function StepTripDetails({
   showErrors,
   onRemoveOffer,
   locationError,
+  partner,
 }: {
+  partner?: Partner | null;
   onRemoveOffer: () => void;
   /** Why the addresses don't qualify for the selected offer, if they don't. */
   locationError: OfferLocationError | null;
@@ -428,6 +445,12 @@ function StepTripDetails({
 
   return (
     <div className="space-y-4">
+      {partner && (
+        <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+          Welcome, guest of <span className="font-semibold text-gray-900">{partner.name}</span>.
+          {partner.address ? ' Your pickup is set to the apartment; change it if you need to.' : ''}
+        </p>
+      )}
       {offer && <OfferBanner offer={offer} onRemove={onRemoveOffer} />}
       {offer && (
         <p className="-mt-2 text-xs text-gray-500">
@@ -1243,13 +1266,14 @@ function StepNavigation({
 
 // ── Main BookingForm Component ──
 
-export function BookingForm({ embedded = false, selectedService, offerId = '', onOfferChange }: BookingFormProps) {
+export function BookingForm({ embedded = false, selectedService, offerId = '', onOfferChange, partner }: BookingFormProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<WizardFormData>({
     ...INITIAL_FORM_DATA,
     serviceType: selectedService || INITIAL_FORM_DATA.serviceType,
+    pickupLocation: partnerPickup(partner).pickupLocation,
   });
-  const [pickupCoords, setPickupCoords] = useState<LatLon | null>(null);
+  const [pickupCoords, setPickupCoords] = useState<LatLon | null>(() => partnerPickup(partner).coords);
   const [dropoffCoords, setDropoffCoords] = useState<LatLon | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -1419,13 +1443,13 @@ export function BookingForm({ embedded = false, selectedService, offerId = '', o
   };
 
   const handleBookAnother = () => {
-    setFormData({ ...INITIAL_FORM_DATA });
+    setFormData({ ...INITIAL_FORM_DATA, pickupLocation: partnerPickup(partner).pickupLocation });
     setCurrentStep(1);
     setSubmitStatus('idle');
     setAgreedToTerms(false);
     setShowTermsError(false);
     setConfirmedFormData(null);
-    setPickupCoords(null);
+    setPickupCoords(partnerPickup(partner).coords);
     setDropoffCoords(null);
     onOfferChange?.('');
   };
@@ -1461,7 +1485,7 @@ export function BookingForm({ embedded = false, selectedService, offerId = '', o
           full_name: formData.fullName,
           phone_number: formData.phoneNumber,
           email: formData.email,
-          special_request: requestWithOffer(formData) || null,
+          special_request: requestWithOffer(formData, partner) || null,
           ...(offer && {
             offer_id: offer.id,
             payment_reference: paymentReference,
@@ -1490,7 +1514,7 @@ export function BookingForm({ embedded = false, selectedService, offerId = '', o
             fullName: formData.fullName,
             phoneNumber: formData.phoneNumber,
             email: formData.email,
-            specialRequest: requestWithOffer(formData),
+            specialRequest: requestWithOffer(formData, partner),
             estimatedDistance: distance ? Math.round(distance.km) : null,
             estimatedDistanceText: estimatedDistance,
             ...(offer && { paymentUrl, paymentStatus: 'pending' }),
@@ -1562,6 +1586,7 @@ export function BookingForm({ embedded = false, selectedService, offerId = '', o
               <div key={currentStep} className="animate-fadeUp">
                 {currentStep === 1 && (
                   <StepTripDetails
+                    partner={partner}
                     formData={formData}
                     onChange={handleChange}
                     onLocationChange={handleLocationChange}

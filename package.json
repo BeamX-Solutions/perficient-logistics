@@ -9,11 +9,13 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "netlify": "netlify dev"
+    "netlify": "netlify dev",
+    "partner-qr": "node scripts/partner-qr.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.81.1",
     "lucide-react": "^0.344.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.10.1",
@@ -22,6 +24,7 @@
   "devDependencies": {
     "@eslint/js": "^9.9.1",
     "@types/google.maps": "^3.58.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",

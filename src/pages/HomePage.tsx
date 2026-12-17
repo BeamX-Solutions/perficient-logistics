@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BookingForm } from '../components/BookingForm';
 import { DecemberOffers, OffersBanner, OffersPopup } from '../components/DecemberOffers';
 import { offersActive } from '../data/offers';
+import { partnerFromSlug, rememberedPartner, rememberPartner } from '../data/partners';
 import { STICKY_TOP_ID, scrollToSection } from '../lib/scroll';
 
 // Show the offers pop-up once per visit; closing it keeps it closed until the tab is closed.
@@ -30,7 +31,27 @@ import { Newsletter } from '../components/Newsletter';
 import { Services } from '../components/Services';
 import { Testimonials } from '../components/Testimonials';
 
+// Guests arriving from a partner apartment's QR code (?from=<slug>).
+function arrivingPartner() {
+  return partnerFromSlug(new URLSearchParams(window.location.search).get('from'));
+}
+
 export function HomePage() {
+  const [arrivedByQr] = useState(() => !!arrivingPartner());
+  const [partner] = useState(() => arrivingPartner() ?? rememberedPartner());
+
+  // Keep the apartment for the visit, tidy the address bar, and go straight to booking.
+  useEffect(() => {
+    if (!arrivedByQr || !partner) return;
+    rememberPartner(partner);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('from');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    // Wait for the page to lay out so the scroll lands on the form.
+    const t = window.setTimeout(() => scrollToSection('booking-form'), 300);
+    return () => window.clearTimeout(t);
+  }, [arrivedByQr, partner]);
+
   const [selectedService, setSelectedService] = useState<string>('Airport Shuttle Transfers');
 
   const handleBookRideClick = () => {
@@ -38,7 +59,8 @@ export function HomePage() {
   };
 
   const [selectedOffer, setSelectedOffer] = useState('');
-  const [popupOpen, setPopupOpen] = useState(() => offersActive() && !popupAlreadySeen());
+  // QR guests came to book a ride, so the offers pop-up doesn't get in their way (the banner still shows).
+  const [popupOpen, setPopupOpen] = useState(() => offersActive() && !popupAlreadySeen() && !arrivingPartner());
 
   const closePopup = useCallback(() => {
     setPopupOpen(false);
@@ -74,6 +96,7 @@ export function HomePage() {
           selectedService={selectedService}
           offerId={selectedOffer}
           onOfferChange={setSelectedOffer}
+          partner={partner}
         />
       </div>
       <Testimonials />
