@@ -39,9 +39,10 @@ export function slugify(name: string) {
   return name
     .toLowerCase()
     .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '') // "Àjọkẹ́" -> "Ajoke": drop accents rather than splitting on them
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, '');
 }
 
 /** "lekki-heights" -> "Lekki Heights", for apartments not yet listed. */
@@ -78,4 +79,20 @@ export function rememberedPartner(): Partner | null {
   } catch {
     return null;
   }
+}
+
+/** Which of our cities a Google state name is in ("Lagos", "Abuja (FCT)"), if either. */
+export function cityFromState(state: string | undefined): Partner['city'] {
+  if (state === 'Lagos') return 'Lagos';
+  if (state === 'Abuja (FCT)') return 'Abuja';
+  return undefined;
+}
+
+/** The apartment as a ready-to-paste entry for PARTNERS above (made on the /partners/qr page). */
+export function partnerEntryCode(p: Partner): string {
+  const lines = [`slug: ${JSON.stringify(p.slug)},`, `name: ${JSON.stringify(p.name)},`];
+  if (p.city) lines.push(`city: ${JSON.stringify(p.city)},`);
+  if (p.address) lines.push(`address: ${JSON.stringify(p.address)},`);
+  if (p.lat != null && p.lon != null) lines.push(`lat: ${p.lat.toFixed(6)},`, `lon: ${p.lon.toFixed(6)},`);
+  return ['  {', ...lines.map((l) => `    ${l}`), '  },'].join('\n');
 }

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { LocationSearchInput, type LatLon } from '../components/BookingForm';
 import { CARD_HEIGHT, CARD_WIDTH, partnerCard, type PartnerCard } from '../lib/partnerCard';
-import { PARTNERS } from '../data/partners';
+import { PARTNERS, cityFromState, partnerEntryCode } from '../data/partners';
 
 // Staff page for making partner apartment QR codes: /partners/qr.
 // Unlisted rather than signed in: it stores nothing and changes nothing; it
@@ -49,10 +50,41 @@ function printCard(card: PartnerCard) {
   return true;
 }
 
+/** Small map with a pin on the chosen address, to confirm it's the right building. */
+function MapPreview({ coords }: { coords: LatLon }) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<google.maps.Map | null>(null);
+  const marker = useRef<google.maps.Marker | null>(null);
+
+  useEffect(() => {
+    // Google Maps is already loaded: the coordinates came from its suggestions.
+    if (!el.current || !window.google?.maps) return;
+    const position = { lat: coords.lat, lng: coords.lon };
+    if (!map.current) {
+      map.current = new window.google.maps.Map(el.current, {
+        center: position,
+        zoom: 17,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+      });
+      marker.current = new window.google.maps.Marker({ map: map.current, position });
+    } else {
+      map.current.setCenter(position);
+      marker.current?.setPosition(position);
+    }
+  }, [coords]);
+
+  return <div ref={el} className="h-64 w-full rounded-xl border border-gray-200 bg-gray-100" aria-label="Map of the apartment" />;
+}
+
 export default function PartnerQrPage() {
   const [name, setName] = useState('');
   const [card, setCard] = useState<PartnerCard | null>(null);
   const [message, setMessage] = useState('');
+  const [address, setAddress] = useState('');
+  const [coords, setCoords] = useState<LatLon | null>(null);
+  const [entryMessage, setEntryMessage] = useState('');
 
   // Keep this page out of search engines.
   useEffect(() => {
@@ -86,6 +118,20 @@ export default function PartnerQrPage() {
   }, [name]);
 
   const listed = card ? PARTNERS.find((p) => p.slug === card.slug) : undefined;
+  const city = cityFromState(coords?.state);
+  const entry =
+    card && coords
+      ? partnerEntryCode({ slug: card.slug, name: card.name, city, address, lat: coords.lat, lon: coords.lon })
+      : '';
+
+  const copyEntry = async () => {
+    try {
+      await navigator.clipboard.writeText(entry);
+      setEntryMessage('Copied. Send it to the developer to add the apartment.');
+    } catch {
+      setEntryMessage('Could not copy. Select the text and copy it instead.');
+    }
+  };
 
   const copyLink = async () => {
     if (!card) return;
@@ -119,7 +165,7 @@ export default function PartnerQrPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid gap-8 md:grid-cols-[1fr_auto] md:items-start">
-        <section className="bg-white rounded-2xl p-6 lg:p-8 shadow-sm border border-gray-200">
+        <section className="min-w-0 bg-white rounded-2xl p-6 lg:p-8 shadow-sm border border-gray-200">
           <h1 className="text-2xl font-semibold text-gray-900">Make a QR code for a partner apartment</h1>
           <p className="mt-2 text-sm text-gray-600">
             Guests who scan it go straight to the booking form, and their booking is marked with the apartment's name
@@ -194,6 +240,57 @@ export default function PartnerQrPage() {
               <p className="mt-6 text-xs text-gray-500">
                 Before printing many, scan the card with your phone to check it opens the booking page.
               </p>
+
+              <div className="mt-8 border-t border-gray-200 pt-6">
+                <h2 className="text-lg font-semibold text-gray-900">Apartment address (optional)</h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  Pick the apartment from the suggestions. Once the developer adds it, guests who scan the code get
+                  this address filled in as their pickup. The QR code itself doesn't change.
+                </p>
+                <div className="mt-4">
+                  <LocationSearchInput
+                    value={address}
+                    onChange={setAddress}
+                    onCoordinatesChange={setCoords}
+                    placeholder="Start typing the apartment's address"
+                    showError={false}
+                  />
+                </div>
+                {address && !coords && (
+                  <p className="mt-2 text-sm text-amber-700">Choose the address from the list that appears as you type.</p>
+                )}
+
+                {coords && (
+                  <div className="mt-4 space-y-4">
+                    <MapPreview coords={coords} />
+                    <p className="text-sm text-gray-600">Check the pin is on the right building before sending.</p>
+                    {!city && (
+                      <p className="text-sm text-amber-700">
+                        This address isn't in Lagos or Abuja{coords.state ? ` (it's in ${coords.state})` : ''}. Our
+                        bookings run in Lagos and Abuja, so check it's the right place.
+                      </p>
+                    )}
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">Details to send to the developer</p>
+                      <pre className="mt-2 overflow-x-auto rounded-xl bg-gray-900 p-4 text-xs leading-relaxed text-gray-100 select-all">
+                        {entry}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={copyEntry}
+                        className="mt-3 border border-gray-300 hover:border-gray-400 text-gray-900 px-6 py-3 rounded-lg font-medium transition-colors"
+                      >
+                        Copy details
+                      </button>
+                      {entryMessage && (
+                        <p role="status" className="mt-2 text-sm text-gray-700">
+                          {entryMessage}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </section>

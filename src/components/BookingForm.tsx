@@ -103,7 +103,9 @@ function requestWithOffer(formData: WizardFormData, partner?: Partner | null): s
 /** A partner apartment's address as the starting pickup, when we have it. */
 function partnerPickup(partner?: Partner | null): { pickupLocation: string; coords: LatLon | null } {
   if (!partner?.address) return { pickupLocation: '', coords: null };
-  const coords = partner.lat != null && partner.lon != null ? { lat: partner.lat, lon: partner.lon } : null;
+  // The state lets the December offers' same-state check work for apartment pickups too.
+  const state = partner.city === 'Abuja' ? 'Abuja (FCT)' : partner.city;
+  const coords = partner.lat != null && partner.lon != null ? { lat: partner.lat, lon: partner.lon, state } : null;
   return { pickupLocation: partner.address, coords };
 }
 
@@ -160,7 +162,7 @@ function getVehiclePrice(categoryId: string, vehicleLabel: string): string | nul
 
 const GOOGLE_MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined;
 
-interface LatLon {
+export interface LatLon {
   lat: number;
   lon: number;
   /** State from Google's address details, e.g. "Lagos" or "Federal Capital Territory". */
@@ -254,7 +256,8 @@ declare global {
   }
 }
 
-function LocationSearchInput({
+/** Address box with Google suggestions. Also used by the partner QR page. */
+export function LocationSearchInput({
   value,
   onChange,
   onCoordinatesChange,
