@@ -5,7 +5,7 @@ import { Resend } from 'resend';
 import { offerById, formatNaira } from '../../src/data/offers.ts';
 
 const FROM = 'Perficient Logistics <info@perficientlogisticsltd.com>';
-const STAFF = ['perficientlogisticsltd@gmail.com', 'obinna.nweke@beamxsolutions.com'];
+const STAFF = ['perficientlogisticsltd@gmail.com', 'obinna.nweke@beamxsolutions.com', 'cornelius@beamxsolutions.com'];
 
 export const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
